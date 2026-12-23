@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyJwt } from "@/lib/auth";
+import { fromPrismaMetadata } from "@/lib/document-metadata";
 
 export async function GET(request: NextRequest) {
   try {
@@ -22,10 +23,7 @@ export async function GET(request: NextRequest) {
 
     if (!isAdmin) {
       fileWhere.accessLevel = "all";
-      fileWhere.OR = [
-        { ownerId: payload.id },
-        { shared: true },
-      ];
+      fileWhere.OR = [{ ownerId: payload.id }, { shared: true }];
       fileWhere.NOT = {
         folder: {
           accessLevel: "admin",
@@ -42,19 +40,24 @@ export async function GET(request: NextRequest) {
       take: 150,
     });
 
-    const documents = files.map((f) => ({
-      id: f.id,
-      name: f.name,
-      firNumber: f.documentMetadata?.firNumber || null,
-      district: f.documentMetadata?.district || null,
-      policeStation: f.documentMetadata?.policeStation || null,
-      firDate: f.documentMetadata?.firDate
-        ? f.documentMetadata.firDate.toISOString().split("T")[0]
-        : null,
-      propertyLoss: f.documentMetadata?.propertyLoss || null,
-      accessLevel: f.accessLevel,
-      shared: f.shared,
-    }));
+    const documents = files.map((f) => {
+      const meta = fromPrismaMetadata(f.documentMetadata, f.name);
+      return {
+        id: f.id,
+        name: f.name,
+        title: meta.title,
+        documentType: meta.documentType,
+        category: meta.category,
+        author: meta.author,
+        organization: meta.organization,
+        documentDate: meta.documentDate,
+        referenceNumber: meta.referenceNumber,
+        keywords: meta.keywords,
+        isScanned: f.isScanned,
+        accessLevel: f.accessLevel,
+        shared: f.shared,
+      };
+    });
 
     return NextResponse.json({ documents });
   } catch (error) {

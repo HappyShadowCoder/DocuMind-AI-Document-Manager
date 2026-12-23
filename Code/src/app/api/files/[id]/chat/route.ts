@@ -14,6 +14,7 @@ import {
   streamCachedAnswer,
 } from "@/lib/semantic-cache";
 import { generateChatTitle } from "@/lib/chat-title";
+import { fromPrismaMetadata } from "@/lib/document-metadata";
 
 function sanitizeRecord<T>(data: T): T {
   return JSON.parse(
@@ -192,21 +193,24 @@ export async function POST(
     ]);
 
     const totalPagesCount = pageAggregate._max.pageNumber || 1;
-    const actsAndSections = Array.isArray(docMeta?.actsAndSections)
-      ? (docMeta.actsAndSections as string[])
-      : null;
+    const meta = fromPrismaMetadata(docMeta, fileRecord.name);
 
     const fileMetaContext = {
       fileName: fileRecord.name,
       totalPagesCount,
-      firNumber: docMeta?.firNumber,
-      firDate: docMeta?.firDate ? docMeta.firDate.toISOString().split("T")[0] : null,
-      district: docMeta?.district,
-      subDivision: docMeta?.subDivision,
-      policeStation: docMeta?.policeStation,
-      propertyLoss: docMeta?.propertyLoss,
-      actsAndSections,
-      zeroFirReference: docMeta?.zeroFirReference,
+      title: meta.title,
+      documentType: meta.documentType,
+      category: meta.category,
+      author: meta.author,
+      organization: meta.organization,
+      documentDate: meta.documentDate,
+      referenceNumber: meta.referenceNumber,
+      language: meta.language,
+      keywords: meta.keywords,
+      keyEntities: meta.keyEntities,
+      amount: meta.amount,
+      currency: meta.currency,
+      isScanned: fileRecord.isScanned,
     };
 
     const chatUserId = (payload?.id as string) || fileRecord.ownerId;

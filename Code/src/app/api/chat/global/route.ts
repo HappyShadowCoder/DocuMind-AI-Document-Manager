@@ -5,7 +5,7 @@ import { getAiSettingsForUser, streamChatCompletion } from "@/lib/ai";
 import { retrieveGlobalDocumentContext } from "@/lib/pdf-processing";
 import { buildGlobalChatMessages } from "@/lib/pdf-chat";
 import { tryAcquireLlmSlot, releaseLlmSlot } from "@/lib/llm-concurrency";
-import { generatePoliceStatsReport } from "@/lib/police-stats";
+import { generateDocumentStatsReport } from "@/lib/document-stats";
 import {
   prepareSemanticCacheContext,
   lookupSemanticCache,
@@ -64,15 +64,13 @@ export async function GET(request: NextRequest) {
   }
 }
 
-function isDatabaseStatsQuery(query: string): boolean {
+function isLibraryStatsQuery(query: string): boolean {
   const q = query.toLowerCase().trim();
   const patterns = [
-    /\b(db|database|system|repository)\s+(stats|statistics|metrics|count|summary|status)\b/,
-    /\bhow many\b.*\b(firs?|files?|documents?|records?|cases?)\b.*\b(db|database|system|repository)\b/,
-    /\b(total|count of)\b.*\b(firs?|files?|documents?|records?|cases?)\b.*\b(db|database|system|repository)\b/,
-    /\b(firs?|files?|documents?)\s+in\s+(the\s+)?(db|database|system|repository)\b/,
-    /\bdatabase\s+stats\b/,
-    /\bdb\s+stats\b/,
+    /\b(db|database|system|repository|library)\s+(stats|statistics|metrics|count|summary|status|overview)\b/,
+    /\bhow many\b.*\b(pdfs?|files?|documents?|records?)\b.*\b(db|database|system|repository|library|uploaded)\b/,
+    /\b(total|count of)\b.*\b(pdfs?|files?|documents?|records?)\b.*\b(db|database|system|repository|library)\b/,
+    /\b(pdfs?|files?|documents?)\s+in\s+(the\s+)?(db|database|system|repository|library)\b/,
   ];
   return patterns.some((p) => p.test(q));
 }
@@ -134,12 +132,11 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Handle /stats slash command & police crime statistics queries directly for instant, accurate reporting
+    // Handle /stats slash command & library analytics queries directly for instant, accurate reporting
     const isStatsSlash =
-      userMessageText.toLowerCase().trim() === "/stats" ||
-      userMessageText.toLowerCase().trim() === "stats" ||
-      /^\/?(police stats|crime stats|fir stats|station stats|stats)$/i.test(userMessageText.trim()) ||
-      isDatabaseStatsQuery(userMessageText);
+      /^\/?(doc stats|pdf stats|library stats|document stats|stats)$/i.test(
+        userMessageText.trim()
+      ) || isLibraryStatsQuery(userMessageText);
 
     if (isStatsSlash) {
       const userRecord = await prisma.user.findUnique({
@@ -147,12 +144,15 @@ export async function POST(request: NextRequest) {
         select: { fullName: true, email: true },
       });
 
-      const { markdown: statsReport } = await generatePoliceStatsReport({
+      const { markdown: statsReport } = await generateDocumentStatsReport({
         userId: payload.id,
         role: payload.role as "admin" | "user",
         userName: userRecord?.fullName,
         userEmail: payload.email,
       });
+
+      const nextTitle =
+        chatSession.title === "New Chat" ? "PDF Library Analytics" : chatSession.title;
 
       await prisma.chatMessage.create({
         data: {
@@ -165,7 +165,7 @@ export async function POST(request: NextRequest) {
 
       await prisma.chatSession.update({
         where: { id: chatSession.id },
-        data: { updatedAt: new Date(), title: chatSession.title === "New Chat" ? "Police Records Stats" : chatSession.title },
+        data: { updatedAt: new Date(), title: nextTitle },
       });
 
       const encoder = new TextEncoder();
@@ -181,7 +181,7 @@ export async function POST(request: NextRequest) {
             "Content-Type": "text/plain; charset=utf-8",
             "Cache-Control": "no-cache",
             "X-Session-Id": chatSession.id,
-            "X-Session-Title": encodeURIComponent(chatSession.title === "New Chat" ? "Police Records Stats" : chatSession.title),
+            "X-Session-Title": encodeURIComponent(nextTitle),
           },
         }
       );
@@ -189,9 +189,7 @@ export async function POST(request: NextRequest) {
 
     const settings = await getAiSettingsForUser(payload.id);
 
-    // -----------------------------------------------------------------------
-    // Semantic cache lookup — done BEFORE acquiring the LLM slot so cache
-    // hits never consume concurrency capacity.
+    // Semantic cache lookup (before acquiring LLM slot)
     const recentMessagesForCache = await prisma.chatMessage.findMany({
       where: { sessionId: chatSession.id },
       orderBy: { createdAt: "asc" },
@@ -199,17 +197,32 @@ export async function POST(request: NextRequest) {
       select: { role: true, content: true },
     });
     const priorTurns = Math.max(0, recentMessagesForCache.length - 1);
-    const { embedding: questionEmbedding, docFingerprint } =
-      await prepareSemanticCacheContext(userMessageText, "GLOBAL", payload.id, settings);
-    const cacheHit = await lookupSemanticCache(
-      userMessageText,
-      questionEmbedding,
-      "GLOBAL",
-      payload.id,
-      docFingerprint,
-      settings,
-      priorTurns
-    );
+
+    let questionEmbedding: number[] | null = null;
+    let docFingerprint: string | null = null;
+    let cacheHit = null;
+
+    try {
+      const prepared = await prepareSemanticCacheContext(
+        userMessageText,
+        "GLOBAL",
+        payload.id,
+        settings
+      );
+      questionEmbedding = prepared.embedding;
+      docFingerprint = prepared.docFingerprint;
+      cacheHit = await lookupSemanticCache(
+        userMessageText,
+        questionEmbedding,
+        "GLOBAL",
+        payload.id,
+        docFingerprint,
+        settings,
+        priorTurns
+      );
+    } catch {
+      // Cache lookup failure should not block live generation
+    }
 
     if (cacheHit) {
       await prisma.chatMessage.create({
@@ -252,7 +265,6 @@ export async function POST(request: NextRequest) {
         }
       );
     }
-    // -----------------------------------------------------------------------
 
     if (!tryAcquireLlmSlot()) {
       return NextResponse.json(
@@ -262,7 +274,6 @@ export async function POST(request: NextRequest) {
     }
     slotReleased = false;
 
-    // Retrieve global document context respecting access level
     const { contextText, sourceFiles, filesInventory, totalAccessibleCount } =
       await retrieveGlobalDocumentContext(payload.id, payload.role, userMessageText, settings);
 
@@ -273,7 +284,7 @@ export async function POST(request: NextRequest) {
       }
 
       const zeroReply =
-        "There are currently **0 FIRs or documents** in the database. All previous documents were deleted or none have been uploaded yet.";
+        "There are currently **0 indexed PDF documents** available in your library. Upload a PDF document and wait for processing to complete to start chatting across your library.";
 
       await prisma.chatMessage.create({
         data: {
@@ -307,29 +318,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // If targeted search found 0 matching documents (e.g., crimes against women with 0 occurrences),
-    // respond instantly with 100% accuracy and zero latency.
     if (contextText === "" && filesInventory.length === 0) {
       if (!slotReleased) {
         releaseLlmSlot();
         slotReleased = true;
       }
 
-      const qLower = userMessageText.toLowerCase();
-      let zeroMatchReply = "No documents or FIRs matching your query were found in your permitted documents.";
-      if (
-        qLower.includes("women") ||
-        qLower.includes("female") ||
-        qLower.includes("rape") ||
-        qLower.includes("pocso") ||
-        qLower.includes("dowry") ||
-        qLower.includes("molest")
-      ) {
-        zeroMatchReply =
-          "There are currently **0 FIRs or documents** related to crimes against women (e.g. IPC 376, 354, 498A, 509, BNS 64, 74, 85, Dowry Prohibition, or POCSO) in your repository.";
-      } else if (qLower.includes("zero fir") || qLower.includes("zero-fir")) {
-        zeroMatchReply = "There are currently **0 FIRs** with Zero FIR references found in your permitted documents.";
-      }
+      const zeroMatchReply =
+        "No matching PDF documents were found in your accessible library for this query.";
 
       await prisma.chatMessage.create({
         data: {
@@ -363,14 +359,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const recentMessages = recentMessagesForCache;
-
     const chatMessages = buildGlobalChatMessages(
       totalAccessibleCount,
       filesInventory,
       contextText,
       userMessageText,
-      recentMessages,
+      recentMessagesForCache,
       payload.role === "admin"
     );
 
@@ -421,36 +415,40 @@ export async function POST(request: NextRequest) {
           }
 
           if (chatSession?.id && fullAssistantReply) {
-            // Filter sources so only documents actually cited or discussed in the assistant's reply are saved
             const replyLower = fullAssistantReply.toLowerCase();
             const relevantSources: string[] = [];
-            const seenFileIds = new Set<string>();
+            const seenKey = new Set<string>();
 
-            // 1. Chunks from sourceFiles whose document name or base name appears in the reply
+            // 1. Save cited pages from retrieved sourceFiles
             for (const s of sourceFiles) {
-              if (seenFileIds.has(s.id)) continue;
               const fileName = s.name.toLowerCase();
               const baseName = fileName.replace(/\.pdf$/i, "");
               if (replyLower.includes(fileName) || replyLower.includes(baseName)) {
-                relevantSources.push(`${s.id}|${s.name}|${s.pageNumber}`);
-                seenFileIds.add(s.id);
+                const key = `${s.id}|${s.pageNumber}`;
+                if (!seenKey.has(key)) {
+                  relevantSources.push(`${s.id}|${s.name}|${s.pageNumber}`);
+                  seenKey.add(key);
+                }
               }
             }
 
-            // 2. Also check filesInventory for files mentioned by name or FIR number
+            // 2. Also include inventory documents mentioned by name, title, or reference number
+            const citedFileIds = new Set(relevantSources.map((r) => r.split("|")[0]));
             for (const file of filesInventory) {
-              if (!file.id || seenFileIds.has(file.id)) continue;
+              if (!file.id || citedFileIds.has(file.id)) continue;
               const fileName = file.fileName.toLowerCase();
               const baseName = fileName.replace(/\.pdf$/i, "");
-              const firNum = file.firNumber?.toLowerCase();
+              const refNum = file.referenceNumber?.toLowerCase();
+              const title = file.title?.toLowerCase();
               const isMentioned =
                 replyLower.includes(fileName) ||
-                replyLower.includes(baseName) ||
-                (firNum && firNum.length > 3 && replyLower.includes(firNum));
+                (baseName.length >= 4 && replyLower.includes(baseName)) ||
+                (refNum && refNum.length >= 4 && replyLower.includes(refNum)) ||
+                (title && title.length >= 8 && replyLower.includes(title));
 
               if (isMentioned) {
                 relevantSources.push(`${file.id}|${file.fileName}|1`);
-                seenFileIds.add(file.id);
+                citedFileIds.add(file.id);
               }
             }
 
@@ -468,8 +466,7 @@ export async function POST(request: NextRequest) {
               data: { updatedAt: new Date() },
             });
 
-            // Store in semantic cache (fire-and-forget)
-            if (!isCancelled) {
+            if (!isCancelled && questionEmbedding && docFingerprint) {
               storeSemanticCache(
                 userMessageText,
                 questionEmbedding,
@@ -487,11 +484,15 @@ export async function POST(request: NextRequest) {
             try {
               controller.close();
             } catch {
-              // Stream already closed or cancelled
+              // Stream already closed
             }
           }
-        } catch (streamError: any) {
-          if (isCancelled || abortController.signal.aborted || streamError?.name === "AbortError") {
+        } catch (streamError: unknown) {
+          const isAbort =
+            isCancelled ||
+            abortController.signal.aborted ||
+            (streamError instanceof Error && streamError.name === "AbortError");
+          if (isAbort) {
             console.log("Global chat stream cancelled/aborted by client.");
           } else {
             console.error("Global chat stream error:", streamError);
@@ -499,7 +500,7 @@ export async function POST(request: NextRequest) {
               try {
                 controller.error(streamError);
               } catch {
-                // Stream already closed or cancelled
+                // Stream already closed
               }
             }
           }

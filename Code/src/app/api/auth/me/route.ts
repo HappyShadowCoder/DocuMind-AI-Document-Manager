@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { verifyJwt } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { parseStoredAiConfig, getDefaultModel } from "@/lib/ai-config";
 
 export async function GET(request: NextRequest) {
   try {
@@ -39,6 +40,7 @@ export async function GET(request: NextRequest) {
           role: true,
           storageLimitBytes: true,
           aiProvider: true,
+          openAiApiKey: true,
           mustChangePassword: true,
           createdAt: true,
           updatedAt: true,
@@ -73,13 +75,18 @@ export async function GET(request: NextRequest) {
       ? Number(dbUser.storageLimitBytes)
       : 5368709120; // Default 5 GB
 
+    const aiConfig = parseStoredAiConfig(dbUser?.openAiApiKey, dbUser?.aiProvider);
+    const activeAiProvider = aiConfig.activeProvider;
+    const activeAiModel = aiConfig.providers[activeAiProvider]?.model || getDefaultModel(activeAiProvider);
+
     const user = {
       id: userId,
       email: userEmail,
       fullName: userFullName,
       role: dbUser?.role || payload.role || "user",
       mustChangePassword: dbUser?.mustChangePassword ?? payload.must_change_password ?? false,
-      aiProvider: dbUser?.aiProvider || "ollama",
+      aiProvider: activeAiProvider,
+      aiModel: activeAiModel,
       createdAt: dbUser?.createdAt ? dbUser.createdAt.toISOString() : null,
       updatedAt: dbUser?.updatedAt ? dbUser.updatedAt.toISOString() : null,
       storageLimitBytes,

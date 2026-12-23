@@ -22,15 +22,17 @@ import {
     Database,
     X,
     ChevronRight,
-    IndianRupee,
-    MapPin,
+    Building2,
+    Tag,
     Calendar,
-    Scale,
+    Globe,
     Hash,
     Zap,
     Trash2,
     Clock,
+    DollarSign,
 } from "lucide-react";
+import { formatAmountWithCurrency } from "@/lib/document-metadata";
 import { motion } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -166,7 +168,7 @@ function PdfChatContent() {
 
     // Metadata drawer
     const [metadataOpen, setMetadataOpen] = useState(false);
-    const [firMetadata, setFirMetadata] = useState<Record<string, unknown> | null>(null);
+    const [docMetadata, setDocMetadata] = useState<Record<string, unknown> | null>(null);
     const [metadataLoading, setMetadataLoading] = useState(false);
 
     const viewerRef = useRef<HTMLDivElement>(null);
@@ -181,32 +183,28 @@ function PdfChatContent() {
         }
     };
 
-    const fetchFirMetadata = useCallback(async () => {
-        if (firMetadata !== null) return; // already loaded
+    const fetchDocMetadata = useCallback(async () => {
+        if (docMetadata !== null) return; // already loaded
         setMetadataLoading(true);
         try {
             const res = await fetch(`/api/search?fileId=${fileId}`, { credentials: "include" });
             if (res.ok) {
                 const data = await res.json();
                 const match = (data.results ?? [])[0];
-                if (match) {
-                    setFirMetadata(match);
-                } else {
-                    setFirMetadata({});
-                }
+                setDocMetadata(match ?? {});
             } else {
-                setFirMetadata({});
+                setDocMetadata({});
             }
         } catch {
-            setFirMetadata({});
+            setDocMetadata({});
         } finally {
             setMetadataLoading(false);
         }
-    }, [fileId, firMetadata]);
+    }, [fileId, docMetadata]);
 
     const handleMetadataToggle = () => {
-        if (!metadataOpen && firMetadata === null) {
-            fetchFirMetadata();
+        if (!metadataOpen && docMetadata === null) {
+            fetchDocMetadata();
         }
         setMetadataOpen((o) => !o);
     };
@@ -643,88 +641,132 @@ function PdfChatContent() {
                             <Loader2 className="h-4 w-4 animate-spin text-[#0052FF]" />
                             Loading metadata…
                         </div>
-                    ) : !firMetadata || Object.keys(firMetadata).length === 0 ? (
+                    ) : !docMetadata || Object.keys(docMetadata).length === 0 ? (
                         <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
                             <Database className="h-7 w-7 text-slate-300 dark:text-slate-600" />
-                            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">No FIR metadata found</p>
+                            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">No document metadata found</p>
                             <p className="text-xs text-slate-400 dark:text-slate-500">
-                                Metadata is extracted automatically when a PDF is processed. Re-process the document to extract FIR data.
+                                Metadata is extracted automatically when a PDF is processed. Re-process the document to extract structured details.
                             </p>
                         </div>
                     ) : (
                         <div className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
-                            {/* FIR Number */}
-                            <div className="flex flex-col gap-0.5">
-                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                                    <Hash className="h-3 w-3" /> FIR Number
-                                </div>
-                                <p className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
-                                    {(firMetadata.firNumber as string) || "—"}
-                                </p>
-                            </div>
-                            {/* Date */}
-                            <div className="flex flex-col gap-0.5">
-                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                                    <Calendar className="h-3 w-3" /> Date Registered
-                                </div>
-                                <p className="text-xs text-slate-900 dark:text-white">
-                                    {formatMetadataDate(firMetadata.firDate)}
-                                </p>
-                            </div>
-                            {/* District */}
-                            <div className="flex flex-col gap-0.5">
-                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                                    <MapPin className="h-3 w-3" /> District
-                                </div>
-                                <p className="text-xs text-slate-900 dark:text-white">{(firMetadata.district as string) || "—"}</p>
-                            </div>
-                            {/* Sub-Division */}
-                            <div className="flex flex-col gap-0.5">
-                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                                    <MapPin className="h-3 w-3" /> Sub-Division
-                                </div>
-                                <p className="text-xs text-slate-900 dark:text-white">{(firMetadata.subDivision as string) || "—"}</p>
-                            </div>
-                            {/* Police Station */}
-                            <div className="flex flex-col gap-0.5">
-                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                                    <MapPin className="h-3 w-3" /> Police Station
-                                </div>
-                                <p className="text-xs text-slate-900 dark:text-white">{(firMetadata.policeStation as string) || "—"}</p>
-                            </div>
-                            {/* Property Loss */}
-                            <div className="flex flex-col gap-0.5">
-                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                                    <IndianRupee className="h-3 w-3" /> Property Loss
-                                </div>
-                                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                                    {firMetadata.propertyLoss !== null && firMetadata.propertyLoss !== undefined
-                                        ? `₹ ${new Intl.NumberFormat("en-IN").format(firMetadata.propertyLoss as number)}`
-                                        : "Null"}
-                                </p>
-                            </div>
-                            {/* Zero FIR Reference */}
-                            <div className="flex flex-col gap-0.5">
-                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                                    <ChevronRight className="h-3 w-3" /> Zero FIR Ref
-                                </div>
-                                <p className="text-xs text-slate-900 dark:text-white">{(firMetadata.zeroFirReference as string) || "—"}</p>
-                            </div>
-                            {/* Acts & Sections */}
+                            {/* Title */}
                             <div className="col-span-2 flex flex-col gap-0.5 sm:col-span-1">
                                 <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                                    <Scale className="h-3 w-3" /> Acts & Sections
+                                    <FileText className="h-3 w-3" /> Title
+                                </div>
+                                <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                                    {(docMetadata.title as string) || "—"}
+                                </p>
+                            </div>
+                            {/* Document Type */}
+                            <div className="flex flex-col gap-0.5">
+                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                    <FileText className="h-3 w-3" /> Type
+                                </div>
+                                <p className="text-xs text-slate-900 dark:text-white">
+                                    {(docMetadata.documentType as string) || "—"}
+                                </p>
+                            </div>
+                            {/* Category */}
+                            <div className="flex flex-col gap-0.5">
+                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                    <Tag className="h-3 w-3" /> Category
+                                </div>
+                                <p className="text-xs text-slate-900 dark:text-white">
+                                    {(docMetadata.category as string) || "—"}
+                                </p>
+                            </div>
+                            {/* Document Date */}
+                            <div className="flex flex-col gap-0.5">
+                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                    <Calendar className="h-3 w-3" /> Document Date
+                                </div>
+                                <p className="text-xs text-slate-900 dark:text-white">
+                                    {formatMetadataDate(docMetadata.documentDate)}
+                                </p>
+                            </div>
+                            {/* Author */}
+                            <div className="flex flex-col gap-0.5">
+                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                    <User className="h-3 w-3" /> Author
+                                </div>
+                                <p className="text-xs text-slate-900 dark:text-white">
+                                    {(docMetadata.author as string) || "—"}
+                                </p>
+                            </div>
+                            {/* Organization */}
+                            <div className="flex flex-col gap-0.5">
+                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                    <Building2 className="h-3 w-3" /> Organization
+                                </div>
+                                <p className="text-xs text-slate-900 dark:text-white">
+                                    {(docMetadata.organization as string) || "—"}
+                                </p>
+                            </div>
+                            {/* Reference Number */}
+                            <div className="flex flex-col gap-0.5">
+                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                    <Hash className="h-3 w-3" /> Reference #
+                                </div>
+                                <p className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
+                                    {(docMetadata.referenceNumber as string) || "—"}
+                                </p>
+                            </div>
+                            {/* Language */}
+                            <div className="flex flex-col gap-0.5">
+                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                    <Globe className="h-3 w-3" /> Language
+                                </div>
+                                <p className="text-xs text-slate-900 dark:text-white">
+                                    {(docMetadata.language as string) || "—"}
+                                </p>
+                            </div>
+                            {/* Amount / Value (only if present) */}
+                            {docMetadata.amount !== null && docMetadata.amount !== undefined && (
+                                <div className="flex flex-col gap-0.5">
+                                    <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                        <DollarSign className="h-3 w-3" /> Amount
+                                    </div>
+                                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                        {formatAmountWithCurrency(
+                                            docMetadata.amount as number,
+                                            docMetadata.currency as string | null
+                                        ) || "—"}
+                                    </p>
+                                </div>
+                            )}
+                            {/* Keywords */}
+                            <div className="col-span-2 flex flex-col gap-1">
+                                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                    <Tag className="h-3 w-3" /> Keywords & Topics
                                 </div>
                                 <div className="flex flex-wrap gap-1">
-                                    {Array.isArray(firMetadata.actsAndSections) && (firMetadata.actsAndSections as string[]).length > 0
-                                        ? (firMetadata.actsAndSections as string[]).map((act, i) => (
-                                            <span key={i} className="rounded-md bg-[#0052FF]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#0052FF] dark:bg-[#4D7CFF]/15 dark:text-[#4D7CFF]">
-                                                {act}
+                                    {Array.isArray(docMetadata.keywords) && (docMetadata.keywords as string[]).length > 0
+                                        ? (docMetadata.keywords as string[]).map((kw, i) => (
+                                            <span key={i} className="rounded-md bg-[#0052FF]/10 px-2 py-0.5 text-[10px] font-semibold text-[#0052FF] dark:bg-[#4D7CFF]/15 dark:text-[#4D7CFF]">
+                                                {kw}
                                             </span>
                                           ))
                                         : <span className="text-xs text-slate-400">—</span>}
                                 </div>
                             </div>
+                            {/* Key Entities */}
+                            {Array.isArray(docMetadata.keyEntities) && (docMetadata.keyEntities as string[]).length > 0 && (
+                                <div className="col-span-2 flex flex-col gap-1">
+                                    <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                        <ChevronRight className="h-3 w-3" /> Key Entities
+                                    </div>
+                                    <div className="flex flex-wrap gap-1">
+                                        {(docMetadata.keyEntities as string[]).map((ent, i) => (
+                                            <span key={i} className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                {ent}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>

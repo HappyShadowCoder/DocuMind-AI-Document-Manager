@@ -1,56 +1,54 @@
 /**
  * src/lib/chat-title.ts
  *
- * Generates clean, intelligent titles for chat sessions based on user queries.
+ * Generates clean, concise titles for PDF chat sessions based on user queries.
  */
 
 export function generateChatTitle(query: string): string {
   const q = query.toLowerCase().trim();
 
-  // 1. High-frequency document-analysis intents get polished concise titles
-  if (/\b(about|overview|summary|summarize|what is this|tell me about|describe|brief|explain document)\b/i.test(q)) {
-    return "Document Overview";
+  // 1. Common PDF analysis intents get polished concise titles
+  if (/\b(about|overview|summary|summarize|what is this|tell me about|describe|brief|tldr|tl;dr|key takeaways)\b/i.test(q)) {
+    return "Document Summary";
   }
-  if (/\b(act|acts|section|sections|bns|ipc|law|penal|offence|offense|punishment)\b/i.test(q)) {
-    return "Acts & Legal Sections";
+  if (/\b(compare|comparison|difference|differences|versus|vs\b|contrast)\b/i.test(q)) {
+    return "Document Comparison";
   }
-  if (/\b(fir number|fir no|fir details|case number|case no|registered|case)\b/i.test(q)) {
-    return "FIR Details";
+  if (/\b(cost|price|budget|invoice|total|amount|revenue|expense|payment|financial|salary|fee)\b/i.test(q)) {
+    return "Financial Details";
   }
-  if (/\b(complainant|victim|who filed|reported by|informant)\b/i.test(q)) {
-    return "Complainant Information";
+  if (/\b(date|dates|deadline|timeline|schedule|when|milestone|period|expiration|expiry)\b/i.test(q)) {
+    return "Dates & Timeline";
   }
-  if (/\b(accused|suspect|perpetrator|who did|suspects|culprit)\b/i.test(q)) {
-    return "Accused & Suspects";
+  if (/\b(author|authors|organization|company|publisher|sender|recipient|who wrote|parties|prepared by)\b/i.test(q)) {
+    return "Authors & Parties";
   }
-  if (/\b(loss|damage|property|value|amount|rupee|inr|money|cost)\b/i.test(q)) {
-    return "Property Loss & Damages";
+  if (/\b(action items?|next steps?|recommendation|recommendations|conclusion|conclusions|todo|requirements?)\b/i.test(q)) {
+    return "Key Takeaways & Actions";
   }
-  if (/\b(station|police station|district|location|place|where|sub division|address)\b/i.test(q)) {
-    return "Jurisdiction & Location";
+  if (/\b(clause|clauses|terms|conditions|obligation|liability|policy|agreement|contract|warranty)\b/i.test(q)) {
+    return "Terms & Clauses";
   }
-  if (/\b(date|time|when|hour|occurrence|timeline|happened)\b/i.test(q)) {
-    return "Date & Occurrence";
+  if (/\b(table|figure|chart|metric|metrics|data|numbers?|statistic|statistics|results?)\b/i.test(q)) {
+    return "Data & Metrics";
   }
-  if (/\b(evidence|weapon|firearm|bullet|rounds|seized|recovered)\b/i.test(q)) {
-    return "Evidence & Weapons";
+  if (/\b(keyword|keywords|topic|topics|tags?|category|categories|table of contents|outline|sections?)\b/i.test(q)) {
+    return "Topics & Structure";
   }
-  if (/\b(investigation|officer|io|action|steps|inquiry)\b/i.test(q)) {
-    return "Investigation Status";
+  if (/\b(reference|references|citation|citations|source|sources|link|appendix|id|doi)\b/i.test(q)) {
+    return "References & Citations";
   }
 
-  // 2. Fallback: Clean user query naturally without breaking grammar
+  // 2. Fallback: Clean user query naturally
   let clean = query
     .replace(/[#*`_]/g, "")
     .replace(/[?!.]+$/, "")
     .replace(/\s+/g, " ")
     .trim();
 
-  // Strip conversational polite prefixes like "can you please", "could you please"
   clean = clean.replace(/^(can you (please )?|could you (please )?|please |kindly )/i, "");
   if (!clean) return "New Conversation";
 
-  // Capitalize first letter cleanly
   const capped = clean.charAt(0).toUpperCase() + clean.slice(1);
   if (capped.length <= 42) return capped;
 
@@ -58,4 +56,3 @@ export function generateChatTitle(query: string): string {
   const lastSpace = truncated.lastIndexOf(" ");
   return (lastSpace > 24 ? truncated.slice(0, lastSpace) : truncated) + "…";
 }
-

@@ -1,0 +1,111 @@
+<svg width="1100" height="270" viewBox="0 0 1100 270" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="cardBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#111C38"/>
+    </linearGradient>
+    <linearGradient id="pipeBlue" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="pipeGreen" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Frame -->
+  <rect width="1100" height="270" rx="20" fill="#070D1D" stroke="#334155" stroke-opacity="0.65" stroke-width="1.2"/>
+  <text x="550" y="34" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="13" font-weight="700" fill="#94A3B8" text-anchor="middle" letter-spacing="1.6">
+    END-TO-END PDF INGESTION &amp; RAG PIPELINE
+  </text>
+
+  <!-- Dashed Animated Flow Lines -->
+  <g stroke="#3B82F6" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="6 6">
+    <line x1="205" y1="138" x2="255" y2="138">
+      <animate attributeName="stroke-dashoffset" values="24;0" dur="1.4s" repeatCount="indefinite"/>
+    </line>
+    <line x1="420" y1="138" x2="470" y2="138">
+      <animate attributeName="stroke-dashoffset" values="24;0" dur="1.4s" repeatCount="indefinite"/>
+    </line>
+    <line x1="635" y1="138" x2="685" y2="138">
+      <animate attributeName="stroke-dashoffset" values="24;0" dur="1.4s" repeatCount="indefinite"/>
+    </line>
+    <line x1="850" y1="138" x2="900" y2="138">
+      <animate attributeName="stroke-dashoffset" values="24;0" dur="1.4s" repeatCount="indefinite"/>
+    </line>
+  </g>
+
+  <!-- Traveling Signal Dots -->
+  <circle cy="138" r="4" fill="#60A5FA">
+    <animate attributeName="cx" values="205;255" dur="1.4s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" dur="1.4s" repeatCount="indefinite"/>
+  </circle>
+  <circle cy="138" r="4" fill="#A78BFA">
+    <animate attributeName="cx" values="420;470" dur="1.4s" begin="0.3s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" dur="1.4s" begin="0.3s" repeatCount="indefinite"/>
+  </circle>
+  <circle cy="138" r="4" fill="#34D399">
+    <animate attributeName="cx" values="635;685" dur="1.4s" begin="0.6s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" dur="1.4s" begin="0.6s" repeatCount="indefinite"/>
+  </circle>
+  <circle cy="138" r="4" fill="#38BDF8">
+    <animate attributeName="cx" values="850;900" dur="1.4s" begin="0.9s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" dur="1.4s" begin="0.9s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- Step 1: Upload -->
+  <g transform="translate(40, 74)">
+    <rect width="165" height="128" rx="14" fill="url(#cardBg)" stroke="#3B82F6" stroke-opacity="0.5" stroke-width="1.2"/>
+    <rect x="14" y="14" width="32" height="32" rx="9" fill="#1D4ED8" fill-opacity="0.28"/>
+    <text x="30" y="35" font-family="ui-monospace, monospace" font-size="14" font-weight="700" fill="#60A5FA" text-anchor="middle">01</text>
+    <text x="14" y="69" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#F1F5F9">Upload &amp; Store</text>
+    <text x="14" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#94A3B8">Atomic FileBlob</text>
+    <text x="14" y="107" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#94A3B8">BYTEA in Postgres</text>
+  </g>
+
+  <!-- Step 2: Parse + OCR -->
+  <g transform="translate(255, 74)">
+    <rect width="165" height="128" rx="14" fill="url(#cardBg)" stroke="#06B6D4" stroke-opacity="0.5" stroke-width="1.2"/>
+    <rect x="14" y="14" width="32" height="32" rx="9" fill="#0891B2" fill-opacity="0.28"/>
+    <text x="30" y="35" font-family="ui-monospace, monospace" font-size="14" font-weight="700" fill="#22D3EE" text-anchor="middle">02</text>
+    <text x="14" y="69" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#F1F5F9">Parse &amp; OCR</text>
+    <text x="14" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#94A3B8">pdf-parse +</text>
+    <text x="14" y="107" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#94A3B8">Tesseract.js fallback</text>
+  </g>
+
+  <!-- Step 3: Metadata + Vectors -->
+  <g transform="translate(470, 74)">
+    <rect width="165" height="128" rx="14" fill="url(#cardBg)" stroke="#8B5CF6" stroke-opacity="0.5" stroke-width="1.2"/>
+    <rect x="14" y="14" width="32" height="32" rx="9" fill="#7C3AED" fill-opacity="0.28"/>
+    <text x="30" y="35" font-family="ui-monospace, monospace" font-size="14" font-weight="700" fill="#C4B5FD" text-anchor="middle">03</text>
+    <text x="14" y="69" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#F1F5F9">Index &amp; Embed</text>
+    <text x="14" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#94A3B8">768-dim pgvector +</text>
+    <text x="14" y="107" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#94A3B8">auto metadata JSON</text>
+  </g>
+
+  <!-- Step 4: Search & Cache -->
+  <g transform="translate(685, 74)">
+    <rect width="165" height="128" rx="14" fill="url(#cardBg)" stroke="#10B981" stroke-opacity="0.5" stroke-width="1.2"/>
+    <rect x="14" y="14" width="32" height="32" rx="9" fill="#059669" fill-opacity="0.28"/>
+    <text x="30" y="35" font-family="ui-monospace, monospace" font-size="14" font-weight="700" fill="#6EE7B7" text-anchor="middle">04</text>
+    <text x="14" y="69" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#F1F5F9">Search &amp; Cache</text>
+    <text x="14" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#94A3B8">Hybrid / Semantic +</text>
+    <text x="14" y="107" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#94A3B8">SHA-256 vector cache</text>
+  </g>
+
+  <!-- Step 5: Multi-Provider AI Chat -->
+  <g transform="translate(900, 74)">
+    <rect width="165" height="128" rx="14" fill="url(#cardBg)" stroke="#F59E0B" stroke-opacity="0.5" stroke-width="1.2"/>
+    <rect x="14" y="14" width="32" height="32" rx="9" fill="#D97706" fill-opacity="0.28"/>
+    <text x="30" y="35" font-family="ui-monospace, monospace" font-size="14" font-weight="700" fill="#FCD34D" text-anchor="middle">05</text>
+    <text x="14" y="69" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#F1F5F9">AI Chat (SSE)</text>
+    <text x="14" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#94A3B8">Ollama · OpenAI</text>
+    <text x="14" y="107" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#94A3B8">Gemini · Claude</text>
+  </g>
+
+  <!-- Bottom Caption -->
+  <text x="550" y="240" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#64748B" text-anchor="middle">
+    Single-PDF Chat  ·  Folder Multi-Doc Chat  ·  Global Library Chat  ·  Cited Page Deep-Links
+  </text>
+</svg>

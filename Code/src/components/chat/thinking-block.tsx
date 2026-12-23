@@ -13,12 +13,12 @@ export interface ParsedChatContent {
 function splitThoughtAndPrematureAnswer(thought: string): { thought: string; leakedAnswer: string } {
   // Look for boundary where internal thought ends and actual markdown table/answer begins
   const patterns = [
-    /\n\s*The FIR details are as follows:/i,
+    /\n\s*The document details are as follows:/i,
     /\n\s*Here (?:is|are) the details/i,
     /\n\s*Here is the information/i,
-    /\n\s*Summary of (?:the FIR|this document)/i,
+    /\n\s*Summary of (?:the PDF|this document)/i,
     /\n\s*#{1,3}\s+[A-Za-z0-9]/,
-    /\n\s*\|\s*Document(?:\s*\/|\s*Name)/i,
+    /\n\s*\|\s*Document(?:\s*\/|\s*Name|\s*\|)/i,
     /\n\s*\|[\s-]+\|[\s-]+/,
   ];
 

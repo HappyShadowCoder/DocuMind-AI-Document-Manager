@@ -1,180 +1,255 @@
-# DocuMind — AI Document Intelligence Platform
+<div align="center">
 
-DocuMind is an enterprise-grade AI-powered document intelligence and management platform designed for deep legal and FIR analysis, multi-document semantic search, OCR extraction, high-performance retrieval-augmented generation (RAG), and zero-disk database file storage.
+<img src="assets/hero-banner.svg" alt="DocuMind — AI PDF Document Intelligence Platform" width="100%" />
 
-Built with **Next.js 16 (App Router)**, **React 19**, **PostgreSQL 16 + pgvector**, **Prisma ORM**, and **Motion (Framer Motion)**.
+<br />
 
----
+<p>
+  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 16" /></a>
+  <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19-149ECA?style=for-the-badge&logo=react&logoColor=white" alt="React 19" /></a>
+  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" /></a>
+  <a href="https://github.com/pgvector/pgvector"><img src="https://img.shields.io/badge/PostgreSQL_16-pgvector-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL + pgvector" /></a>
+  <a href="https://www.prisma.io/"><img src="https://img.shields.io/badge/Prisma-7-2D3748?style=for-the-badge&logo=prisma&logoColor=white" alt="Prisma" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="MIT License" /></a>
+</p>
 
-## 🌟 Key Features
+<p>
+  <img src="https://img.shields.io/badge/Ollama-Local-22C55E?style=flat-square" alt="Ollama Local" />
+  <img src="https://img.shields.io/badge/OpenAI-GPT--4o_%7C_4.1_%7C_o4--mini-111827?style=flat-square&logo=openai&logoColor=white" alt="OpenAI" />
+  <img src="https://img.shields.io/badge/Google-Gemini_2.5-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="Google Gemini" />
+  <img src="https://img.shields.io/badge/Anthropic-Claude_Sonnet_4-D97757?style=flat-square&logo=anthropic&logoColor=white" alt="Anthropic Claude" />
+</p>
 
-### 🗄️ Hybrid Database Storage & Auth-Gated Streaming
-- **Zero Local Disk Exposure**: Uploaded files (PDFs, images, etc.) are stored as binary data (`BYTEA`) directly in PostgreSQL via a dedicated `FileBlob` table.
-- **Secure Auth-Gated Streaming (`/api/files/[id]/serve`)**: Static public URLs in `public/uploads/` are completely eliminated. Every document view or download requires a valid JWT cookie and undergoes role/ownership access checks.
-- **Atomic Transactions**: File records and raw binary blobs are created together in a single `prisma.$transaction`.
-- **Cascading Deletions**: Deleting a file instantly and cleanly cascades to remove its binary blob, FIR metadata, vector embeddings, and chat sessions without leaving orphaned files on disk.
+<p>
+  <a href="#-quick-start">Quick Start</a> •
+  <a href="#-features">Features</a> •
+  <a href="#-ai-providers">AI Providers</a> •
+  <a href="#-architecture">Architecture</a> •
+  <a href="#-environment-variables">Config</a> •
+  <a href="#-project-structure">Structure</a>
+</p>
 
-### ⚡ Semantic AI Caching (pgvector)
-- **Sub-50ms Instant Responses**: Questions that are semantically identical or closely rephrased bypass the LLM pipeline and stream directly from the vector cache.
-- **pgvector Cosine Search**: Employs an IVFFlat-indexed cosine similarity search (`vector_cosine_ops`) over 768-dimensional question embeddings with an adaptive `0.28` threshold.
-- **Dynamic Document Fingerprinting**: Cache entries are tagged with a SHA-256 fingerprint of the visible document set (`fileId:updatedAt`). Adding, editing, or deleting files automatically invalidates stale entries without race conditions.
-- **Fail-Open Resilience**: Cache lookup failures gracefully fall back to live AI generation — ensuring chat never throws a 500 error.
-- **Model Fingerprint Scoping**: Caches answers under local model parameters and document fingerprints to prevent stale or cross-model leakage.
-- **Persistent Cache Badges**: Responses retrieved from the cache permanently show the green **⚡ Semantic Cache Hit • Instant** badge, even across page reloads and session switches.
-- **Admin Management API**: Endpoints to monitor hit counts, inspect top cached questions, and execute automated cleanup (`/api/admin/cache`).
-
-### 💬 Intelligent Chat Threads & Sleek History Popover
-- **Smart Semantic Title Generator**: Automatic intent classification produces polished thread names like *"Document Overview"*, *"Acts & Legal Sections"*, *"FIR Details"*, and *"Property Loss & Damages"* instead of awkward sentence fragments.
-- **Compact Thread Switcher**: Single-row modern header with a dedicated **`[+ New Chat]`** button and an interactive **Thread Selector Popover**.
-- **Thread History & Management**: View relative timestamps (*"Just now"*, *"10m ago"*, *"Yesterday"*), switch between threads instantly, delete individual chat threads, or **"Clear all"** history with one click.
-
-### 🤖 100% Offline Local AI Architecture
-- **Air-Gapped & Fully Private**: Powered locally by [Ollama](https://ollama.com/) with `llama3.1:8b` for reasoning and `nomic-embed-text` (768 dimensions) for vector search.
-- **Zero Cloud Exposure**: External cloud integrations (including OpenAI) are disabled. Documents, vectors, and chat prompts never leave your local hardware.
-- **Concurrency Limiter**: Admin-configurable active slot limiter that protects local hardware from resource exhaustion under multi-user load.
-
-### 📜 FIR & Legal Document Intelligence
-- **Automated Metadata Extraction**: Extracts FIR Numbers, Registration Dates, Districts, Police Stations, Property Loss amounts, and Zero FIR references during ingestion.
-- **IPC & BNS Dual Knowledge**: Handles both legacy Indian Penal Code (IPC) and modern Bharatiya Nyaya Sanhita (BNS 2023) provisions with subsection resolution.
-- **Multi-Scope AI Chat**:
-  - **Single PDF Chat**: Side-by-side PDF viewer with page-level grounding and clickable citation tags.
-  - **Folder Chat**: Synthesize information across multiple PDFs grouped inside a folder.
-  - **Global Chat**: Query across all permitted documents in the entire repository with role-based access control.
-- **Interactive `/stats` Police Dashboard**: Generates comprehensive crime distributions, police station caseloads, and property loss summaries with interactive UI cards.
-
-### 👁️ OCR & Scanned Document Ingestion
-- Dual-engine document parser combining `pdf-parse` for digital PDFs and `tesseract.js` for scanned or photographed physical FIR forms.
-
-### ✨ Smooth Motion Animations
-- Integrated with `framer-motion` for fluid message entrances, responsive empty-state prompt buttons, and collapsible thought accordions (`<ThinkingBlock>`).
+</div>
 
 ---
 
-## ⚡ Quick Start (One-Click Setup)
+## Overview
 
-### On macOS:
-Simply **double-click** `setup.command` in Finder!  
-Or run in Terminal:
+**DocuMind** is a full-stack AI PDF document management and intelligence platform built for **general PDF libraries** — reports, research papers, invoices, contracts, manuals, policies, and scanned documents.
+
+Upload PDFs into an auth-gated PostgreSQL database, automatically extract text (including scanned pages via OCR) and structured metadata, search across every page using **hybrid keyword + semantic vector search**, and chat with **single PDFs, folders, or your entire library** using your choice of **local Ollama** or your own **OpenAI, Google Gemini, or Anthropic API key**.
+
+---
+
+## ⚡ Architecture
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="DocuMind End-to-End PDF Ingestion and RAG Pipeline" width="100%" />
+</p>
+
+---
+
+## ✨ Features
+
+| Capability | What It Does |
+| :--- | :--- |
+| **Hybrid PDF Search** | Search filenames, summaries, metadata, and extracted page contents in **Hybrid**, **Keyword**, or **Semantic AI (pgvector)** mode with contextual snippets and direct page links. |
+| **Rich Faceted Filters** | Filter by **Document Type**, **Category**, **Organization**, **Folder**, **Format** (Digital vs. Scanned OCR), and **Date Range**. |
+| **Multi-Provider AI Chat** | Bring your own API key for **OpenAI**, **Google Gemini**, or **Anthropic (Claude)** — or run 100% locally via **Ollama**. |
+| **3 Chat Scopes** | **Single PDF Chat** (side-by-side viewer + citations), **Folder Chat** (multi-doc synthesis), and **Global Chat** (library-wide with access control). |
+| **Slash Commands** | Type **`/stats`** for interactive PDF library analytics (categories, types, orgs, OCR ratio, keywords) or **`/doc`** to tag and target a specific PDF. |
+| **Automated Metadata** | Extracts `title`, `documentType`, `category`, `author`, `organization`, `documentDate`, `referenceNumber`, `language`, `keywords`, `keyEntities`, and optional `amount`/`currency`. |
+| **Dual-Engine OCR** | Uses `pdf-parse` for born-digital PDFs and automatically falls back to `tesseract.js` for scanned or image-only PDFs. |
+| **Zero-Disk DB Storage** | Stores raw file bytes in PostgreSQL `FileBlob` (`BYTEA`) and streams them through JWT-authenticated `/api/files/[id]/serve` — zero public upload folders. |
+| **Semantic Vector Cache** | `pgvector` cosine cache scoped by document SHA-256 fingerprint + `provider:model` for instant repeated/rephrased answers with persistent **⚡ Cache Hit** badges. |
+| **Smooth UI & Motion** | Built with `framer-motion` for fluid message entrances, collapsible `<ThinkingBlock>` reasoning traces, smart chat thread titles, and dark mode. |
+
+---
+
+## 🤖 AI Providers
+
+Switch providers anytime directly from the **Global AI Chat** header pill or **Navbar → Profile → Configure**:
+
+| Provider | Mode | Default Model | Preset Models | Key Required |
+| :--- | :--- | :--- | :--- | :---: |
+| **Ollama (Local)** | Offline / Local | `llama3.1:8b` | `llama3.1:8b`, `llama3.2:3b`, `qwen2.5:7b`, `mistral:7b`, `gemma2:9b` | No |
+| **OpenAI** | Cloud (BYOK) | `gpt-4o-mini` | `gpt-4o-mini`, `gpt-4o`, `gpt-4.1-mini`, `gpt-4.1`, `o4-mini` | Yes (`sk-...`) |
+| **Google Gemini** | Cloud (BYOK) | `gemini-2.5-flash` | `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-2.0-flash` | Yes (`AIza...`) |
+| **Anthropic (Claude)** | Cloud (BYOK) | `claude-sonnet-4-20250514` | `claude-sonnet-4-20250514`, `claude-3-7-sonnet-latest`, `claude-3-5-haiku-latest` | Yes (`sk-ant-...`) |
+
+> **Security & Embeddings**
+> - API keys are encrypted with **AES-256-GCM** before being stored in your account, and only masked previews are returned to the browser.
+> - Vector embeddings remain unified at **768 dimensions** via local Ollama `nomic-embed-text` (with automatic 768-dim fallback to OpenAI `text-embedding-3-small` or Gemini `text-embedding-004` if Ollama is offline), so **Anthropic Claude** works seamlessly with the same search index.
+> - Custom model IDs can be typed directly inside the AI Settings modal, with a live **Test Connection** button.
+
+---
+
+## 🔍 Search Modes
+
+- **Hybrid (Default):** Combines exact/partial keyword matches (filename, metadata, summary, page chunks) with pgvector semantic similarity for the highest recall.
+- **Keyword:** Fast deterministic matching across filenames, extracted metadata, summaries, and full page text — works even when the AI engine is offline.
+- **Semantic AI:** Embeds your query into 768-dim vector space and retrieves conceptually related passages from `DocumentChunk` (gracefully falls back to keyword if embeddings are unavailable).
+
+Clicking **View p.X** on any result opens the PDF viewer directly at the matched page.
+
+---
+
+## 🚀 Quick Start
+
+### 1. Start PostgreSQL (pgvector) & Install
+
 ```bash
-./setup.command
-```
+# Option A: One-click setup script
+./setup.sh          # macOS / Linux (or double-click setup.command)
+# setup.bat         # Windows
 
-### On Windows:
-Double-click `setup.bat` in File Explorer!
-
-### On Linux / macOS Terminal:
-```bash
-./setup.sh
-# or
-npm run setup
-```
-
-The automated setup script handles:
-1. **Node.js & npm check**: Verifies required runtime environment (v18+).
-2. **Environment configuration**: Auto-creates `Code/.env` from `.env.example` with a secure random JWT secret.
-3. **Database initialization**:
-   - If Docker is running, automatically starts PostgreSQL with `pgvector` on port 5433 via `docker-compose.yml`.
-   - If PostgreSQL is already installed locally, connects and validates it.
-4. **Dependency installation**: Runs `npm install` automatically.
-5. **Schema & seeding**: Generates Prisma client, applies migrations, and seeds default user accounts.
-6. **Auto-launch**: Opens `http://localhost:3000` in your default browser.
-
----
-
-## 🚀 Daily Launch (After Initial Setup)
-
-Start the application anytime:
-- **macOS**: Double-click `start.command`
-- **Windows**: Double-click `start.bat` (or run `npm run dev`)
-- **Terminal**: Run `./start.sh` or `cd Code && npm run dev`
-
----
-
-## 🐳 Docker Deployment (Database)
-
-If you run the database via Docker:
-```bash
+# Option B: Manual setup
 docker compose up -d postgres
+cd Code
+npm install
+npx prisma generate
+npx prisma db push
+npm run db:seed
 ```
-This launches a PostgreSQL 16 container with the `pgvector` extension enabled on port `5433`.
 
----
-
-## 🔄 Database Migration Scripts
-
-DocuMind includes standalone migration and maintenance scripts in `Code/scripts/`:
+### 2. Launch the App
 
 ```bash
-# Apply Semantic Cache vector table & indexes
-cd Code && npx tsx scripts/apply-cache-migration.ts
-
-# Migrate legacy disk files (public/uploads/) into PostgreSQL FileBlob
-cd Code && npx tsx scripts/migrate-files-to-db.ts
+./start.sh          # or double-click start.command on macOS
+# Or directly:
+cd Code && npm run dev
 ```
+
+Open **[http://localhost:3000](http://localhost:3000)**.
+
+### Default Seeded Accounts
+
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| **Admin** | `admin@example.com` | `password123` |
+| **User** | `test@example.com` | `password123` |
+
+> **PostgreSQL Defaults (`docker-compose.yml`)**: Host `localhost`, Port `5433`, DB `documind`, User `postgres`, Password `password`.
+>
+> *Note: If you run Ollama locally for offline chat/embeddings, pull the default models with:*
+> ```bash
+> ollama pull llama3.1:8b
+> ollama pull nomic-embed-text
+> ```
 
 ---
 
-## 🔐 Credentials & Default Ports
+## ⚙️ Environment Variables
 
-- **Web Application**: [http://localhost:3000](http://localhost:3000)
-- **Administrator**: `admin@example.com` / `password123`
-- **Standard User**: `test@example.com` / `password123`
-- **PostgreSQL Port**: `5433` (Database: `documind`, User: `postgres`, Password: `postgrespassword`)
-- **Ollama AI (Optional)**: `http://127.0.0.1:11434`
+Configure these in `Code/.env`:
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | `postgresql://postgres:password@localhost:5433/documind?schema=public` | PostgreSQL connection string (`pgvector` required) |
+| `JWT_SECRET` | *(generated in setup)* | Secret used to sign auth cookies and derive key encryption |
+| `AI_KEY_ENCRYPTION_SECRET` | *(falls back to `JWT_SECRET`)* | Optional dedicated secret for AES-256-GCM API key encryption |
+| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Local Ollama endpoint |
+| `OLLAMA_CHAT_MODEL` | `llama3.1:8b` | Default local chat model |
+| `OLLAMA_EMBED_MODEL` | `nomic-embed-text` | Local 768-dim embedding model |
+| `OPENAI_API_KEY` | *(optional)* | Server fallback key for OpenAI chat & embeddings |
+| `GEMINI_API_KEY` / `GOOGLE_API_KEY` | *(optional)* | Server fallback key for Google Gemini |
+| `ANTHROPIC_API_KEY` | *(optional)* | Server fallback key for Anthropic Claude |
+| `SEMANTIC_CACHE_THRESHOLD` | `0.28` | Max cosine distance for semantic cache hits |
+| `SEMANTIC_CACHE_MAX_AGE_DAYS` | `30` | Retention period for zero-hit cached entries |
 
 ---
 
-## 📁 Repository Structure
+## 📁 Project Structure
 
-```
-├── Code/                               # Main Next.js application
+```text
+├── assets/
+│   ├── hero-banner.svg                 # Animated README hero banner
+│   └── architecture.svg                # Animated PDF → RAG pipeline diagram
+├── Code/                               # Next.js 16 application
 │   ├── prisma/
-│   │   ├── migrations/                 # Schema migrations (pgvector, SemanticCache, FileBlob)
-│   │   ├── schema.prisma               # Prisma models (User, File, FileBlob, DocumentChunk, SemanticCache, etc.)
-│   │   └── seed.ts                     # Database seeder
+│   │   ├── schema.prisma               # User, Folder, File, FileBlob, DocumentChunk, DocumentMetadata, SemanticCache
+│   │   ├── migrations/                 # SQL migrations (pgvector, cache, blobs)
+│   │   └── seed.ts                     # Default admin & standard user seeder
 │   ├── scripts/
-│   │   ├── apply-cache-migration.ts    # Standalone script to apply semantic cache migration
-│   │   └── migrate-files-to-db.ts      # One-shot migration from disk uploads to DB FileBlob
-│   ├── src/
-│   │   ├── app/                        # Next.js App Router routes & API endpoints
-│   │   │   ├── (auth)/login/           # User authentication
-│   │   │   ├── admin/                  # System admin panel
-│   │   │   ├── api/
-│   │   │   │   ├── admin/cache/        # Semantic cache inspection & maintenance API
-│   │   │   │   ├── chat/global/        # Global repository chat endpoint
-│   │   │   │   ├── files/[id]/chat/    # Single document chat endpoint
-│   │   │   │   ├── files/[id]/serve/   # Auth-gated document streaming endpoint
-│   │   │   │   ├── files/[id]/sessions/# Chat session management (delete / clear all)
-│   │   │   │   └── folders/[id]/chat/  # Folder multi-document chat endpoint
-│   │   │   └── dashboard/              # Document management, PDF viewer & folder views
-│   │   ├── components/                 # React UI components
-│   │   │   ├── chat/                   # Global chat panel, thinking block & stats card
-│   │   │   └── settings/               # AI engine settings modal
-│   │   ├── lib/
-│   │   │   ├── ai.ts                   # 100% Offline Ollama embeddings & completions
-│   │   │   ├── chat-title.ts           # Smart semantic title generator
-│   │   │   ├── semantic-cache.ts       # Semantic caching engine & fingerprinting
-│   │   │   ├── pdf-processing.ts       # RAG retrieval, chunking & vector search
-│   │   │   └── police-stats.ts         # FIR statistics aggregation engine
-│   │   └── services/
-│   │       └── ocrService.ts           # Tesseract OCR & text extraction
-│   └── package.json
-├── docker-compose.yml                  # PostgreSQL + pgvector Docker service
-├── setup.command / setup.sh / setup.bat# One-click environment bootstrap
-├── start.command / start.sh            # Quick application launch scripts
-└── README.md
+│   │   ├── apply-cache-migration.ts    # Apply semantic cache table & IVFFlat index
+│   │   └── migrate-files-to-db.ts      # Migrate legacy disk uploads into FileBlob
+│   └── src/
+│       ├── app/
+│       │   ├── api/
+│       │   │   ├── admin/cache/        # Semantic cache stats & cleanup
+│       │   │   ├── auth/               # Login, logout, session /me
+│       │   │   ├── chat/
+│       │   │   │   ├── documents/      # Accessible PDF list for /doc tagger
+│       │   │   │   └── global/         # Library-wide AI chat & sessions
+│       │   │   ├── files/
+│       │   │   │   ├── upload/         # Atomic File + FileBlob upload & async indexing
+│       │   │   │   └── [id]/           # File details, processing, serve & chat
+│       │   │   ├── folders/[id]/chat/  # Folder-scoped multi-PDF chat
+│       │   │   ├── search/             # Hybrid / keyword / semantic search & /filters
+│       │   │   └── settings/ai/        # Multi-provider AI config & live key test API
+│       │   └── dashboard/              # Library UI, PDF Search, Global AI Chat, PDF Viewer
+│       ├── components/
+│       │   ├── chat/                   # GlobalChatPanel, DocumentStatsCard, ThinkingBlock
+│       │   ├── search/                 # DocumentSearchPanel
+│       │   └── settings/               # Multi-provider AiSettingsModal
+│       ├── lib/
+│       │   ├── ai.ts                   # Streaming chat & embeddings (Ollama / OpenAI / Gemini / Anthropic)
+│       │   ├── ai-config.ts            # Provider presets & AES-256-GCM key encryption
+│       │   ├── chat-title.ts           # Semantic conversation title generator
+│       │   ├── document-metadata.ts    # General PDF metadata schema & DB mapping helpers
+│       │   ├── document-stats.ts       # Library analytics aggregator (/stats)
+│       │   ├── pdf-chat.ts             # Prompt builders & citation formatting
+│       │   ├── pdf-processing.ts       # Chunking, ingestion, metadata extraction & RAG retrieval
+│       │   └── semantic-cache.ts       # pgvector cache with fingerprint + model scoping
+│       └── services/
+│           └── ocrService.ts           # pdf-parse + Tesseract.js OCR pipeline
+├── docker-compose.yml                  # PostgreSQL 16 + pgvector service
+├── setup.sh / setup.command / setup.bat
+├── start.sh / start.command
+└── LICENSE
 ```
 
 ---
 
-## 🛠️ Semantic Cache Configuration
+## 🛠️ Scripts & Maintenance
 
-Adjust semantic cache behavior in `Code/.env`:
+```bash
+# Development server (webpack)
+cd Code && npm run dev
 
-| Environment Variable | Default | Description |
-|---|---|---|
-| `SEMANTIC_CACHE_THRESHOLD` | `0.28` | Cosine distance cutoff for cache hits (allows natural question rephrasing) |
-| `SEMANTIC_CACHE_MAX_AGE_DAYS` | `30` | Age in days before zero-hit cache rows are pruned |
-| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Ollama service endpoint |
-| `OLLAMA_EMBED_MODEL` | `nomic-embed-text` | Local embedding model (768 dims) |
-| `OLLAMA_CHAT_MODEL` | `llama3.1:8b` | Local chat completion model |
+# Type-check & lint
+cd Code && npx tsc --noEmit && npm run lint
+
+# Production build (webpack)
+cd Code && npx next build --webpack
+
+# Push schema & seed users
+cd Code && npx prisma db push && npm run db:seed
+
+# Apply SemanticCache pgvector table & index
+cd Code && npx tsx scripts/apply-cache-migration.ts
+```
+
+---
+
+## 🗺️ Roadmap
+
+- [x] General PDF metadata extraction & schema-compatible storage
+- [x] Hybrid keyword + semantic PDF search with matched page deep-links
+- [x] Interactive `/stats` library analytics dashboard
+- [x] Multi-provider BYOK AI chat (Ollama, OpenAI, Google Gemini, Anthropic Claude)
+- [ ] Optional per-user embedding provider selector & re-indexing tool
+- [ ] Export chat threads & summaries to Markdown / PDF
+- [ ] Bulk PDF upload & tag editing
+
+---
+
+## 🤝 Contributing & License
+
+Contributions, issues, and feature requests are welcome — feel free to open a PR or issue!
+
+Licensed under the [MIT License](LICENSE).
+
+<div align="center">
+  <sub>Built with ❤️ using Next.js, pgvector, Prisma, and multi-provider AI.</sub>
+</div>

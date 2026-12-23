@@ -31,7 +31,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ThinkingBlock, parseThinkingAndContent } from "@/components/chat/thinking-block";
-import { PoliceStatsCard } from "@/components/chat/police-stats-card";
+import { DocumentStatsCard } from "@/components/chat/document-stats-card";
 import AiSettingsModal from "@/components/settings/ai-settings-modal";
 
 interface CurrentUser {
@@ -61,11 +61,15 @@ interface DisplayMessage {
 export interface AccessibleDocument {
   id: string;
   name: string;
-  firNumber: string | null;
-  district: string | null;
-  policeStation: string | null;
-  firDate: string | null;
-  propertyLoss: string | null;
+  title: string | null;
+  documentType: string | null;
+  category: string | null;
+  author: string | null;
+  organization: string | null;
+  documentDate: string | null;
+  referenceNumber: string | null;
+  keywords: string[];
+  isScanned: boolean;
   accessLevel: string;
   shared: boolean;
 }
@@ -75,10 +79,10 @@ interface GlobalChatPanelProps {
 }
 
 const SAMPLE_PROMPTS = [
-  "Find all FIRs related to crimes against women across all documents",
-  "Show cases registered in specific districts or police stations",
-  "List FIRs involving major property loss or theft",
-  "Are there any Zero FIR references recorded in the documents?",
+  "Summarize the main topics across all my PDF documents",
+  "Compare key findings or dates between my recent documents",
+  "List all PDFs by category, type, and author or organization",
+  "Find documents mentioning specific costs, totals, or deadlines",
 ];
 
 function visiblePortion(raw: string): string {
@@ -214,6 +218,7 @@ export default function GlobalChatPanel({ user }: GlobalChatPanelProps) {
 
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [aiProvider, setAiProvider] = useState<string>("ollama");
+  const [aiModel, setAiModel] = useState<string>("");
 
   const [accessibleDocs, setAccessibleDocs] = useState<AccessibleDocument[]>([]);
   const [loadingDocs, setLoadingDocs] = useState(false);
@@ -287,6 +292,7 @@ export default function GlobalChatPanel({ user }: GlobalChatPanelProps) {
         if (res.ok) {
           const data = await res.json();
           if (data.provider) setAiProvider(data.provider);
+          if (data.model) setAiModel(data.model);
         }
       } catch {}
     }
@@ -564,11 +570,11 @@ export default function GlobalChatPanel({ user }: GlobalChatPanelProps) {
     () => ({
       ...markdownComponents,
       code: ({ inline, className, children, ...props }: any) => {
-        const isPoliceStats =
-          !inline && (className === "language-police-stats" || className?.includes("police-stats"));
-        if (isPoliceStats) {
+        const isDocStats =
+          !inline && (className === "language-doc-stats" || className?.includes("doc-stats"));
+        if (isDocStats) {
           return (
-            <PoliceStatsCard
+            <DocumentStatsCard
               rawJson={String(children)}
               onPromptClick={(prompt) => handleSendMessage(prompt)}
             />
@@ -599,16 +605,16 @@ export default function GlobalChatPanel({ user }: GlobalChatPanelProps) {
     {
       id: "stats" as const,
       command: "/stats",
-      title: "Police Intelligence & Crime Statistics",
-      description: "FIR volume, station breakdowns, crime acts, property loss & visual graphs",
-      badge: "CRB Analytics",
-      icon: Shield,
+      title: "PDF Library Analytics & Stats",
+      description: "Document counts, categories, types, OCR breakdown, keywords & storage",
+      badge: "Analytics",
+      icon: BarChart3,
     },
     {
       id: "doc" as const,
       command: "/doc",
       title: "Tag a Document",
-      description: "Search & tag a document from your permitted library to ask specific questions about it",
+      description: "Search & tag any permitted PDF to ask targeted questions about it",
       badge: "Targeted Query",
       icon: FileText,
     },
@@ -628,9 +634,12 @@ export default function GlobalChatPanel({ user }: GlobalChatPanelProps) {
     if (!docSearchQuery) return true;
     return (
       d.name.toLowerCase().includes(docSearchQuery) ||
-      (d.firNumber && d.firNumber.toLowerCase().includes(docSearchQuery)) ||
-      (d.policeStation && d.policeStation.toLowerCase().includes(docSearchQuery)) ||
-      (d.district && d.district.toLowerCase().includes(docSearchQuery))
+      (d.title && d.title.toLowerCase().includes(docSearchQuery)) ||
+      (d.referenceNumber && d.referenceNumber.toLowerCase().includes(docSearchQuery)) ||
+      (d.documentType && d.documentType.toLowerCase().includes(docSearchQuery)) ||
+      (d.category && d.category.toLowerCase().includes(docSearchQuery)) ||
+      (d.organization && d.organization.toLowerCase().includes(docSearchQuery)) ||
+      (d.author && d.author.toLowerCase().includes(docSearchQuery))
     );
   });
 
@@ -732,7 +741,7 @@ export default function GlobalChatPanel({ user }: GlobalChatPanelProps) {
             </div>
           ) : sessions.length === 0 ? (
             <div className="p-6 text-center text-xs text-slate-400">
-              No previous chats found. Start a new investigation!
+              No previous chats yet. Ask a question about your PDFs to begin!
             </div>
           ) : (
             sessions.map((session) => {
@@ -858,7 +867,7 @@ export default function GlobalChatPanel({ user }: GlobalChatPanelProps) {
                 Global AI Document Assistant
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Multi-document FIR intelligence, cross-jurisdiction analysis & semantic search
+                Multi-document PDF intelligence, cross-file analysis & semantic search
               </p>
             </div>
           </div>
@@ -867,11 +876,28 @@ export default function GlobalChatPanel({ user }: GlobalChatPanelProps) {
             <button
               type="button"
               onClick={() => setAiSettingsOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
-              title="DocuMind Local AI Engine (100% Offline via Ollama)"
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                aiProvider === "ollama"
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                  : "border-[#0052FF]/30 bg-[#0052FF]/10 text-[#0052FF] hover:bg-[#0052FF]/20 dark:border-[#4D7CFF]/30 dark:bg-[#4D7CFF]/15 dark:text-[#4D7CFF]"
+              }`}
+              title="Click to configure AI provider (Ollama, OpenAI, Gemini, or Anthropic)"
             >
-              <Cpu className="h-3.5 w-3.5 text-emerald-500" />
-              <span>Ollama (Offline)</span>
+              {aiProvider === "ollama" ? (
+                <Cpu className="h-3.5 w-3.5 text-emerald-500" />
+              ) : (
+                <Zap className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {aiProvider === "openai"
+                  ? "OpenAI"
+                  : aiProvider === "gemini"
+                  ? "Gemini"
+                  : aiProvider === "anthropic"
+                  ? "Claude"
+                  : "Ollama (Local)"}
+                {aiModel ? ` · ${aiModel}` : ""}
+              </span>
             </button>
 
             {user?.role === "admin" ? (
@@ -902,10 +928,10 @@ export default function GlobalChatPanel({ user }: GlobalChatPanelProps) {
                 <Bot className="h-8 w-8" />
               </div>
               <h3 className="font-display text-xl text-slate-900 dark:text-white">
-                How can I assist your investigation?
+                How can I help with your PDF library?
               </h3>
               <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                Ask questions across all indexed FIR documents, IPC/BNS acts, police stations, dates, or specific criminal categories.
+                Ask questions across all indexed PDFs — summarize content, compare documents, extract key details, or search by topic, author, and date.
               </p>
 
               <div className="mt-8 grid w-full gap-2.5 sm:grid-cols-2">
@@ -1057,11 +1083,11 @@ export default function GlobalChatPanel({ user }: GlobalChatPanelProps) {
                 type="button"
                 onClick={() => handleSendMessage("/stats")}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-2xs transition-all hover:border-[#0052FF]/50 hover:bg-blue-50/70 hover:text-[#0052FF] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
-                title="Run /stats (FIR records, station breakdowns, crime categories & property loss)"
+                title="Run /stats (PDF library analytics, categories, types & OCR breakdown)"
               >
-                <Shield className="h-3.5 w-3.5 text-[#0052FF] dark:text-[#4D7CFF]" />
+                <BarChart3 className="h-3.5 w-3.5 text-[#0052FF] dark:text-[#4D7CFF]" />
                 <span>/stats</span>
-                <span className="text-[10px] text-slate-400">Police Stats & Graphs</span>
+                <span className="text-[10px] text-slate-400">Library Analytics</span>
               </button>
               <button
                 type="button"
@@ -1156,14 +1182,11 @@ export default function GlobalChatPanel({ user }: GlobalChatPanelProps) {
                                   )}
                                 </div>
                                 <div className="mt-0.5 flex items-center gap-2 text-[10px] text-slate-400 flex-wrap">
-                                  {doc.firNumber && (
-                                    <span>
-                                      FIR: <strong className="font-semibold text-slate-600 dark:text-slate-300">{doc.firNumber}</strong>
-                                    </span>
-                                  )}
-                                  {doc.policeStation && <span>• PS: {doc.policeStation}</span>}
-                                  {doc.district && <span>• Dist: {doc.district}</span>}
-                                  {doc.firDate && <span>• Date: {doc.firDate}</span>}
+                                  {doc.documentType && <span>{doc.documentType}</span>}
+                                  {doc.category && <span>• {doc.category}</span>}
+                                  {doc.organization && <span>• {doc.organization}</span>}
+                                  {doc.referenceNumber && <span>• Ref: {doc.referenceNumber}</span>}
+                                  {doc.documentDate && <span>• {doc.documentDate}</span>}
                                 </div>
                               </div>
                             </button>
@@ -1283,7 +1306,7 @@ export default function GlobalChatPanel({ user }: GlobalChatPanelProps) {
             </div>
           </div>
           <p className="mt-2 text-center text-[10px] text-slate-400">
-            Type <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-[9px] text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300">/stats</kbd> for live police records & graphs or <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-[9px] text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300">/doc</kbd> to search & tag any document.
+            Type <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-[9px] text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300">/stats</kbd> for PDF library analytics or <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-[9px] text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300">/doc</kbd> to search & tag any document.
           </p>
         </div>
       </section>
@@ -1292,7 +1315,10 @@ export default function GlobalChatPanel({ user }: GlobalChatPanelProps) {
       <AiSettingsModal
         isOpen={aiSettingsOpen}
         onClose={() => setAiSettingsOpen(false)}
-        onSaved={(newProvider) => setAiProvider(newProvider)}
+        onSaved={(newProvider, newModel) => {
+          setAiProvider(newProvider);
+          if (newModel) setAiModel(newModel);
+        }}
       />
     </div>
   );

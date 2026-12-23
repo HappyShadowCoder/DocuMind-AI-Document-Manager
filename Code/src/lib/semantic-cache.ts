@@ -19,6 +19,7 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { embedTexts, type AiSettings } from "@/lib/ai";
+import { toPrismaAiProviderEnum } from "@/lib/ai-config";
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -120,7 +121,7 @@ export async function lookupSemanticCache(
   if (recentTurns >= 2) return null;
 
   try {
-    const provider = settings.provider;
+    const provider = toPrismaAiProviderEnum(settings.provider);
 
     // --- Fast path: exact question hash ---
     const questionHash = createHash("sha256")
@@ -214,7 +215,7 @@ export async function storeSemanticCache(
     .update(question.toLowerCase().trim())
     .digest("hex");
   const vectorString = `[${embedding.join(",")}]`;
-  const provider = settings.provider;
+  const provider = toPrismaAiProviderEnum(settings.provider);
 
   try {
     await prisma.$executeRaw`
@@ -372,10 +373,13 @@ export async function prepareSemanticCacheContext(
   scopeId: string,
   settings: AiSettings
 ): Promise<{ embedding: number[]; docFingerprint: string }> {
-  const [embeddings, docFingerprint] = await Promise.all([
+  const [embeddings, rawFingerprint] = await Promise.all([
     embedTexts([question], settings),
     computeDocFingerprint(scopeType, scopeId),
   ]);
+  const docFingerprint = createHash("sha256")
+    .update(`${rawFingerprint}|${settings.provider}|${settings.model}`)
+    .digest("hex");
   return { embedding: embeddings[0], docFingerprint };
 }
 

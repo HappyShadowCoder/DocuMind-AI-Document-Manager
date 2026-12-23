@@ -198,7 +198,7 @@ export async function DELETE(
       prisma.documentChunk.deleteMany({
         where: { fileId: id },
       }),
-      // Explicitly delete FIR metadata
+      // Explicitly delete extracted document metadata
       prisma.documentMetadata.deleteMany({
         where: { fileId: id },
       }),

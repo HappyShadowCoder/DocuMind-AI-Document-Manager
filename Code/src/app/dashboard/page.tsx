@@ -45,7 +45,7 @@ import {
 } from "lucide-react";
 import AdminPanel from "@/components/admin/admin-panel";
 import { normalizeFileType } from "@/lib/file-types";
-import FirSearchPanel from "@/components/search/fir-search-panel";
+import DocumentSearchPanel from "@/components/search/document-search-panel";
 import ProcessingStatusBar from "@/components/processing-status-bar";
 import GlobalChatPanel from "@/components/chat/global-chat-panel";
 
@@ -104,8 +104,8 @@ interface QuickFolder {
 
 type ViewMode = "grid" | "list";
 type FileFilter = "all" | FileType;
-type StorageCategory = "dashboard" | "my-files" | "shared" | "global-chat" | "admin" | "fir-search";
-type ExplorerCategory = Exclude<StorageCategory, "dashboard" | "admin" | "fir-search" | "global-chat">;
+type StorageCategory = "dashboard" | "my-files" | "shared" | "global-chat" | "admin" | "search";
+type ExplorerCategory = Exclude<StorageCategory, "dashboard" | "admin" | "search" | "global-chat">;
 
 interface DashboardStats {
   totalFiles: number;
@@ -360,7 +360,11 @@ function DashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const categoryFromUrl = (searchParams.get("category") as StorageCategory) || "dashboard";
+  const rawCategoryFromUrl = searchParams.get("category");
+  const categoryFromUrl: StorageCategory =
+    rawCategoryFromUrl === "fir-search"
+      ? "search"
+      : ((rawCategoryFromUrl as StorageCategory) || "dashboard");
   const folderIdFromUrl = searchParams.get("folderId") || null;
 
   const [user, setUser] = useState<CurrentUser | null>(null);
@@ -519,7 +523,9 @@ function DashboardContent() {
   };
 
   useEffect(() => {
-    const cat = (searchParams.get("category") as StorageCategory) || "dashboard";
+    const rawCat = searchParams.get("category");
+    const cat: StorageCategory =
+      rawCat === "fir-search" ? "search" : ((rawCat as StorageCategory) || "dashboard");
     const fId = searchParams.get("folderId") || null;
     if (cat !== category) setCategory(cat);
     if (fId !== currentFolderId) setCurrentFolderId(fId);
@@ -1334,7 +1340,7 @@ function DashboardContent() {
               { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
               { id: "my-files", label: "My Files", icon: Files },
               { id: "shared", label: "Shared", icon: Share2 },
-              { id: "fir-search", label: "FIR Search", icon: Search },
+              { id: "search", label: "PDF Search", icon: Search },
               { id: "global-chat", label: "Global AI Chat", icon: Sparkles },
               ...(user?.role === "admin" ? [{ id: "admin", label: "Admin", icon: Shield }] : []),
             ].map((tab) => {
@@ -1825,9 +1831,9 @@ function DashboardContent() {
         {/* TAB 4: ADMIN PANEL */}
         {category === "admin" && user?.role === "admin" && <AdminPanel />}
 
-        {/* TAB 5: FIR SEARCH */}
-        {category === "fir-search" && (
-          <FirSearchPanel />
+        {/* TAB 5: PDF SEARCH */}
+        {category === "search" && (
+          <DocumentSearchPanel />
         )}
 
         {/* TAB 6: GLOBAL AI CHAT */}

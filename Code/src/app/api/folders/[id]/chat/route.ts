@@ -12,6 +12,7 @@ import {
   streamCachedAnswer,
 } from "@/lib/semantic-cache";
 import { generateChatTitle } from "@/lib/chat-title";
+import { fromPrismaMetadata } from "@/lib/document-metadata";
 
 function sanitizeRecord<T>(data: T): T {
   return JSON.parse(
@@ -151,22 +152,23 @@ export async function POST(
     );
 
     const filesInventory = pdfFiles.map((file) => {
-      const meta = file.documentMetadata;
-      const actsAndSections = Array.isArray(meta?.actsAndSections)
-        ? (meta.actsAndSections as string[])
-        : null;
+      const meta = fromPrismaMetadata(file.documentMetadata, file.name);
       return {
         id: file.id,
         fileName: file.name,
         totalPagesCount: pageCountByFileId.get(file.id) || 1,
-        firNumber: meta?.firNumber,
-        firDate: meta?.firDate ? meta.firDate.toISOString().split("T")[0] : null,
-        district: meta?.district,
-        subDivision: meta?.subDivision,
-        policeStation: meta?.policeStation,
-        propertyLoss: meta?.propertyLoss,
-        actsAndSections,
-        zeroFirReference: meta?.zeroFirReference,
+        title: meta.title,
+        documentType: meta.documentType,
+        category: meta.category,
+        author: meta.author,
+        organization: meta.organization,
+        documentDate: meta.documentDate,
+        referenceNumber: meta.referenceNumber,
+        language: meta.language,
+        keywords: meta.keywords,
+        amount: meta.amount,
+        currency: meta.currency,
+        isScanned: file.isScanned,
       };
     });
 
