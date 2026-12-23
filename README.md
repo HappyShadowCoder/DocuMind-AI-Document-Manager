@@ -25,7 +25,7 @@
   <a href="#-features">Features</a> •
   <a href="#-ai-providers">AI Providers</a> •
   <a href="#-architecture">Architecture</a> •
-  <a href="#-environment-variables">Configuration</a> •
+  <a href="#-environment-variables">Config</a> •
   <a href="#-project-structure">Structure</a>
 </p>
 
